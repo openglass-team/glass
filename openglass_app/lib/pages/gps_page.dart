@@ -27,7 +27,8 @@ class GpsPage extends StatefulWidget {
 }
 
 class _GpsPageState extends State<GpsPage> {
-  double? _lat, _lng, _speed;
+  double? _lat, _lng;
+  double _speed = 0; // 默认 0 m/s
   int? _sats;
   bool _fix = false;
   int _frameCount = 0;
@@ -73,7 +74,11 @@ class _GpsPageState extends State<GpsPage> {
     // 自动跟随最新点 (用户未手动拖动地图时)
     if (fix && lat != 0 && lng != 0 && _mapReady && _follow) {
       final (gLat, gLng) = GpsConverter.wgs84ToGcj02(lat, lng);
-      _mapCtrl.move(LatLng(gLat, gLng), _mapCtrl.camera.zoom);
+      final cam = _mapCtrl.camera;
+      // 与当前中心距离 > 5m 才移动地图, 避免静止时每 5s 无谓重绘
+      if (_distM(cam.center.latitude, cam.center.longitude, gLat, gLng) > 5) {
+        _mapCtrl.move(LatLng(gLat, gLng), cam.zoom);
+      }
     }
   }
 
@@ -169,9 +174,11 @@ class _GpsPageState extends State<GpsPage> {
 
   @override
   Widget build(BuildContext context) {
-    // 轨迹点 → GCJ-02 (高德底图坐标系)
+    // 轨迹点 → GCJ-02 (高德底图坐标系); 超过 600 点降采样, 保证缩放流畅
     final trackPts = <LatLng>[];
-    for (final p in _track) {
+    final step = _track.length > 600 ? (_track.length / 600).ceil() : 1;
+    for (var i = 0; i < _track.length; i += step) {
+      final p = _track[i];
       final (a, b) = GpsConverter.wgs84ToGcj02(p.lat, p.lng);
       trackPts.add(LatLng(a, b));
     }
@@ -194,8 +201,10 @@ class _GpsPageState extends State<GpsPage> {
                   child: FlutterMap(
                     mapController: _mapCtrl,
                     options: MapOptions(
-                      initialCenter: const LatLng(31.2304, 121.4737),
+                      initialCenter: const LatLng(34.236191, 108.90864),
                       initialZoom: 15,
+                      minZoom: 3,
+                      maxZoom: 19,
                       interactionOptions: const InteractionOptions(
                         flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                       ),
@@ -215,6 +224,9 @@ class _GpsPageState extends State<GpsPage> {
                             '&x={x}&y={y}&z={z}',
                         subdomains: const ['0', '1', '2', '3'],
                         userAgentPackageName: 'com.openglass.openglass_app',
+                        // 流畅度优化: 瓦片立即显示(无淡入闪烁), 少缓冲, 限制层级
+                        tileDisplay: const TileDisplay.instantaneous(),
+                        keepBuffer: 1,
                       ),
                       // 轨迹线
                       if (trackPts.length > 1)
@@ -286,7 +298,7 @@ class _GpsPageState extends State<GpsPage> {
           _infoRow('纬度 (GCJ-02)', cur.$1.toStringAsFixed(6)),
           _infoRow('经度 (GCJ-02)', cur.$2.toStringAsFixed(6)),
         ],
-        _infoRow('速度', _speed != null ? '${_speed!.toStringAsFixed(1)} m/s' : '-'),
+        _infoRow('速度', '${_speed.toStringAsFixed(1)} m/s'),
         _infoRow('帧号', '$_frameCount'),
         const SizedBox(height: 16),
         Row(
