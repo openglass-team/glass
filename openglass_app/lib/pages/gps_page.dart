@@ -204,7 +204,7 @@ class _GpsPageState extends State<GpsPage> {
                       initialCenter: const LatLng(34.236191, 108.90864),
                       initialZoom: 15,
                       minZoom: 3,
-                      maxZoom: 19,
+                      maxZoom: 18, // 高德街道瓦片(style=8)最大 18 级, 19 级会 404 灰块
                       interactionOptions: const InteractionOptions(
                         flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                       ),
@@ -216,10 +216,14 @@ class _GpsPageState extends State<GpsPage> {
                       onMapReady: () => _mapReady = true,
                     ),
                     children: [
-                      // 高德瓦片 (webrd 公开端点, GCJ-02)
+                      // 高德瓦片 (webrd 公开端点, GCJ-02; wprd 为备用端点)
                       TileLayer(
                         urlTemplate:
                             'https://webrd0{s}.is.autonavi.com/appmaptile'
+                            '?lang=zh_cn&size=1&scale=1&style=8'
+                            '&x={x}&y={y}&z={z}',
+                        fallbackUrl:
+                            'https://wprd0{s}.is.autonavi.com/appmaptile'
                             '?lang=zh_cn&size=1&scale=1&style=8'
                             '&x={x}&y={y}&z={z}',
                         subdomains: const ['0', '1', '2', '3'],
@@ -227,6 +231,8 @@ class _GpsPageState extends State<GpsPage> {
                         // 流畅度优化: 瓦片立即显示(无淡入闪烁), 少缓冲, 限制层级
                         tileDisplay: const TileDisplay.instantaneous(),
                         keepBuffer: 1,
+                        // 灰块修复: 失败瓦片直接移除(不残留灰块), 主源失败自动切备用源
+                        evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
                       ),
                       // 轨迹线
                       if (trackPts.length > 1)
