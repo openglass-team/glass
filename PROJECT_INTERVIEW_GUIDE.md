@@ -218,6 +218,15 @@ DashScope ← WSS(输出 pcm 24k) ← App(24k→16k 重采样) → 8083 socket(�
 
 ## 8. App 面试模拟问答（高频）
 
+**Q0：App 用什么语言写的？为什么选 Flutter？**
+A：Dart 语言 + Flutter 框架。选择理由分四层：
+① **项目实际**：集成的四个开源仓库中 App 端原本就是 Flutter，沿用技术栈可复用协议与逻辑代码，集成成本最低；本项目是"纯 TCP/WSS 实时数据展示工具"，Flutter 的 `dart:io`（Socket/WebSocket 标准库原生支持）与响应式 UI 完美匹配。
+② **性能**：自绘渲染引擎（Skia/Impeller）不依赖系统控件，60fps 流畅（地图缩放、轨迹实时绘制）；AOT 编译发布版跑原生机器码，无桥接层——对比 React Native 的 JS 桥接，处理音频字节流（16kHz 采集、24k→16k 重采样）无额外开销。
+③ **效率**：Hot Reload 秒级调试 UI；Widget 组合式开发；单一代码库未来可出 iOS。
+④ **生态**：flutter_map / share_plus / path_provider / web_socket_channel 等库齐全。
+对比：原生 Android 只覆盖单平台且开发慢；React Native 桥接层性能损耗；Flutter 是性能+效率+跨平台的最佳平衡。
+**追问：Flutter 渲染原理？** Widget 树 → Element 树 → RenderObject 树，自绘引擎（Skia/Impeller）直接画到 GPU，不依赖系统原生控件，因此跨平台表现一致。
+
 **Q1：Flutter 状态管理用的什么？为什么不用 Provider/Bloc？**
 A：项目页面少（4 页）、状态简单，用 `setState` + 服务层回调注入即可，避免过度设计。Service 类（DeviceService/VoiceService）持有数据与网络逻辑，通过 `onXxx` 回调通知页面刷新——单向数据流，可读性好，也便于单元测试服务层。如果后续页面变多、状态复杂，会引入 Riverpod。
 
